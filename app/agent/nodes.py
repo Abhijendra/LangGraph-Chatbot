@@ -3,16 +3,19 @@
 import logging
 import asyncio
 from datetime import datetime
+from typing import Literal
+from pydantic import BaseModel
 
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 
 from app.core.config import settings
+from app.core.auth import Role
 from app.agent.state import ChatState
 from app.agent.prompts import get_chat_prompt_template
 from app.agent.tools.registry import tools_for
-from app.core.auth import Role
+from app.agent.guard import CANARY
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +25,15 @@ model = ChatOpenAI(
     api_key=settings.OPENAI_API_KEY.get_secret_value() if settings.OPENAI_API_KEY else None
 )
 
+class GuardVerdict(BaseModel):
+    is_attack: bool
+    category: Literal["none", "prompt_injection", "jailbreak", "prompt_extraction"]
 
+guard_llm = ChatOpenAI(
+                model=settings.GUARD_MODEL_NAME,
+                temperature=0,
+                api_key=settings.OPENAI_API_KEY.get_secret_value() if settings.OPENAI_API_KEY else None,
+            ).with_structured_output(GuardVerdict)
 
 async def chat_node(state: ChatState, config:RunnableConfig):
     """
@@ -36,13 +47,14 @@ async def chat_node(state: ChatState, config:RunnableConfig):
     current_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     
     local_prompt = prompt_template.partial(
-        current_time = current_time
+        current_time = current_time,
+        canary=CANARY
     )
 
     llm_chain = local_prompt | model_with_tools
 
     messages = state["messages"]
-    summary = state["summary"]
+    summary = state.get("summary", "") 
 
     if summary:
         messages = [HumanMessage(content=(

@@ -80,6 +80,9 @@ def route_after_chat(state: ChatState):
     last = state["messages"][-1]
     if getattr(last, "tool_calls", None):
         return "tools"
+    return "output_guard"
+
+def route_after_output_guard(state:ChatState):
     if len(state["messages"]) > TRIGGER_AT:
         return "summarize"
     return END

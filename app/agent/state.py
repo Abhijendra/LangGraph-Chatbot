@@ -7,5 +7,5 @@ from langgraph.graph import add_messages
 
 class ChatState(TypedDict):
     messages: Annotated[list[BaseMessage], add_messages] 
-    summary: str
-    
+    summary: str = ""
+    blocked: bool 
