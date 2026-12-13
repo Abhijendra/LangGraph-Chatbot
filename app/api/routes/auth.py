@@ -25,7 +25,7 @@ async def login(request:Request, body: LoginRequest):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid Credentials")
 
     role = role_from_job_title(job_title=info["job_title"])
-    logger.info(f"Login OK: employee {info["employee_id"]} -> role {role.value}")
+    logger.info(f"Login OK: employee %s -> role %s", info["employee_id"], role.value)
     return TokenResponse(
         access_token=create_access_token(info["employee_id"], role)
     )

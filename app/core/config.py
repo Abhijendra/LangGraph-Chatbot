@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     
     DEFAULT_MODEL_NAME: str = "gpt-5-nano"
     GUARD_MODEL_NAME: str = "gpt-5-nano"
+    GUARD_TIMEOUT_SECONDS: float = 10.0
     MODEL_TEMPERATURE: float = 0.0
 
     ALPHA_VANTAGE_API_KEY: SecretStr | None = None

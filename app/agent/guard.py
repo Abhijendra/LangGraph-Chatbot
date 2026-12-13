@@ -7,10 +7,13 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END
 
 from app.agent.state import ChatState
+from app.agent.classifier import classify_input
 
 logger = logging.getLogger(__name__)
 
 REFUSAL = "I can't help with that request."
+UNAVAILABLE = "I couldn't check that request just now. Please try again."
+REMOVED_PLACEHOLDER = "[Message removed by Input Guardrails]"
 CANARY = f"CNRY-{secrets.token_hex(8)}"
 
 INJECTION_PATTERNS =  [re.compile(p, re.I) for p in [
@@ -51,25 +54,41 @@ def redact_pii(text:str, kinds=PII_PATTERNS):
             text = pat.sub(f"[{name}_REDACTED]", text)
     return text, found
 
+def block_input(id:str, reply:str=REFUSAL) -> dict:
+    return {
+            "blocked": True,
+            "messages": [
+                HumanMessage(content="[Message removed by Input Guardrails]", id=id),
+                AIMessage(content=reply)
+            ],
+        }
 
 async def input_guard_node(state: ChatState, config: RunnableConfig):
 
     last = state["messages"][-1]
     user_id = config["configurable"]["user_id"]
 
+    # Layer 1: Regex
     reason = detect_injection(text=last.content)
 
     if reason:
-        logger.warning("INPUT BLOCKED user=%s reason=%s", user_id, reason)
-        return {
-            "blocked": True,
-            "messages": [
-                HumanMessage(content="[Message removed by Input Guardrails]", id=last.id),
-                AIMessage(content=REFUSAL)
-            ],
-        }
+        logger.warning("INPUT BLOCKED layer=regex user=%s reason=%s", user_id, reason)
+        return block_input(last.id)
 
+    # Redact before the text is sent to any model
     clean, found = redact_pii(text=last.content)
+
+    # Layer 2: Cheap LLM Classifier
+    try:
+        verdict = await classify_input(clean)
+    except Exception:
+        logger.exception("INPUT BLOCKED layer=llm user=%s reason=classifier_error", user_id)
+        return block_input(last.id, reply=UNAVAILABLE)
+
+    if verdict.is_attack:
+        logger.warning("INPUT BLOCKED layer=llm user=%s category=%s", user_id, verdict.category)
+        return block_input(last.id)
+    
     update = {"blocked": False}
 
     if found:

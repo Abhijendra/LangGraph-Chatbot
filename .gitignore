@@ -5,6 +5,7 @@ __pycache__/
 # *.pyd
 # .Python
 .venv/
+.pytest_cache/
 
 # IDE and editor files
 .vscode/
