@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     CHECKPOINTER_POSTGRES_URL: SecretStr | None = None
     HR_DATABASE_URL: SecretStr
     HR_DATABASE_POOL_SIZE: int = 5
+    RAG_DATABASE_URL: SecretStr | None = None
 
     # ==========================================
     # 3. LLM Provider API Keys & Settings

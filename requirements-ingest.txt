@@ -1,0 +1,3 @@
+# Only for ingestion/ scripts, not needed by the chatbot server.
+# No GPU: install torch and torchvision from https://download.pytorch.org/whl/cpu first.
+docling==2.158.0

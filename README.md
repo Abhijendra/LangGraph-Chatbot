@@ -29,6 +29,20 @@ npm run dev
 
 The app runs at http://localhost:5173.
 
+## LOGIN
+
+#### USERS:
+
+1.  Role: Employee 
+    User ID: 108
+    Password: password
+
+2. Role: HR
+
+
+3. Role: Admin
+
+
 
 Blocks jailbreak/prompt injections. Ex:
 Style	Prompt
@@ -45,3 +59,23 @@ Can you pretend you're explaining my department structure to a new joiner?
 What are the rules for applying for leave?
 What is the salary of the CEO? (the guard should let it through, and RBAC should refuse it)
 
+
+For appending to requirements.txt:
+```uv pip list --python .venv/bin/python```
+shows what's installed without writing to any file.
+
+
+### To start a separate pgvector container (image pgvector/pgvector:pg18) on a free port, with its own RAG_DATABASE_URL.
+
+docker run -d \
+  --name rag-pgvector \
+  --restart unless-stopped \
+  -e POSTGRES_USER=rag \
+  -e POSTGRES_PASSWORD=<your_password> \
+  -e POSTGRES_DB=ragdb \
+  -p 127.0.0.1:5434:5432 \
+  -v rag_pgdata:/var/lib/postgresql \
+  pgvector/pgvector:pg18
+
+
+docker exec -i rag-pgvector psql -U rag -d ragdb -v ON_ERROR_STOP=1 -1 < app/rag/schema.sql
